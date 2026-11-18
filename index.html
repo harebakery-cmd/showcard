@@ -500,7 +500,6 @@ const { createPortal } = ReactDOM;
 
 const SCREEN_SCALE = 3.15;
 const PRODUCT_DB_URL = "https://hare-allergen1-default-rtdb.asia-southeast1.firebasedatabase.app/products.json";
-const PORTAL_CATALOG_URL = "https://hare-workspace-default-rtdb.asia-southeast1.firebasedatabase.app/hareharePortal/shared/catalog.json";
 const PRODUCT_DB_BASE_URL = "https://hare-allergen1-default-rtdb.asia-southeast1.firebasedatabase.app/products";
 const ORIGIN_DB_URL = "https://hare-allergen1-default-rtdb.asia-southeast1.firebasedatabase.app/origins.json";
 const ORIGIN_DB_BASE_URL = "https://hare-allergen1-default-rtdb.asia-southeast1.firebasedatabase.app/origins";
@@ -2489,10 +2488,9 @@ function App() {
   function loadProducts() {
     setProductsLoading(true);
     setProductsError(null);
-    return Promise.all([
-      fetch(PRODUCT_DB_URL).then(r => r.ok ? r.json() : {}).catch(() => ({})),
-      fetch(PORTAL_CATALOG_URL).then(r => { if (!r.ok) throw new Error("포털 제품 목록 오류"); return r.json(); }).catch(() => null)
-    ]).then(([data, portal]) => {
+    return fetch(PRODUCT_DB_URL)
+      .then(r => { if (!r.ok) throw new Error("네트워크 오류 (" + r.status + ")"); return r.json(); })
+      .then(data => {
         const list = mergeLoadedProducts(Object.values(data || {})
           .filter(p => p && p["제품이름"])
           .map(p => ({
@@ -2506,19 +2504,7 @@ function App() {
             setPrice: p["세트금액"] != null ? String(p["세트금액"]) : "",
           })))
           .sort((a, b) => a.name.localeCompare(b.name, "ko"));
-        const storeNames = {doan:"도안",dunsan:"둔산",galleria:"갤러리아",yuseong:"유성",kundae:"건양대",dungok:"둔곡"};
-        const canonical = Array.isArray(portal && portal.products) ? portal.products.filter(p => p && p.active !== false).map(p => ({
-          portalId:p.id, name:p.name, category:p.category || "미분류", hidden:false,
-          stores:(p.storeIds || []).map(id => storeNames[id] || id),
-          allergens:Array.isArray(p.allergens) ? p.allergens : String(p.allergens || "").split(/[,，、;]+/).map(x => x.trim()).filter(Boolean),
-          origin:p.originRanks || p.origins || [], price:p.price != null ? String(p.price) : "", setPrice:""
-        })) : [];
-        const legacyByName = new Map(list.map(p => [normalizeProductName(p.name).toLowerCase(), p]));
-        const resolved = canonical.map(p => {
-          const legacy = legacyByName.get(normalizeProductName(p.name).toLowerCase()) || {};
-          return {...legacy,...p,origin:p.origin.some(Boolean) ? p.origin : (legacy.origin || []),allergens:p.allergens.length ? p.allergens : (legacy.allergens || [])};
-        });
-        setProducts(canonical.length ? resolved : mergeLoadedProducts([...list, ...portalItemsToProducts(portalManagedItemsRef.current)]));
+        setProducts(mergeLoadedProducts([...list, ...portalItemsToProducts(portalManagedItemsRef.current)]));
       })
       .catch(err => setProductsError(err.message || "불러오기에 실패했습니다"))
       .finally(() => setProductsLoading(false));
