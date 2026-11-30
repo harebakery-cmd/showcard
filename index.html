@@ -721,8 +721,8 @@ function normalizeSavedCard(saved) {
     origin: formatOriginText(savedOriginToText(saved.origin)),
     price: formatPriceText(saved.price || ""),
     setPrice: formatPriceText(saved.setPrice || ""),
-    priceLabel: saved.priceLabel == null ? "낱개" : String(saved.priceLabel),
-    setPriceLabel: saved.setPriceLabel == null ? "세트" : String(saved.setPriceLabel),
+    priceLabel: saved.priceLabel == null ? "" : String(saved.priceLabel),
+    setPriceLabel: saved.setPriceLabel == null ? "" : String(saved.setPriceLabel),
     allergens: Array.isArray(saved.allergens) ? saved.allergens : [],
     message: saved.message || "",
     discountPercent: Number(saved.discountPercent) || 0,
@@ -1268,13 +1268,13 @@ function formatOriginText(value) {
   return splitTopLevelList(value).join(", ");
 }
 
-// Renders the individual amount first and the optional set amount second. A discount adds a
-// small red badge plus the original and discounted amount on the same row.
+// Renders the optional set amount above the individual amount. A discount shows
+// its percentage above the calculated amount.
 function PriceBlock({ price, setPrice, priceLabel, setPriceLabel, discountPercent, priceColor, priceLabelColor, priceFamily, priceSize, priceLabelSize, priceLineHeight, priceAlign, px }) {
   const flexAlign = priceAlign === "left" ? "flex-start" : priceAlign === "right" ? "flex-end" : "center";
   const rows = [
-    { key: "individual", label: String(priceLabel || "낱개").trim(), value: price },
-    { key: "set", label: String(setPriceLabel || "세트").trim(), value: setPrice },
+    { key: "set", label: String(setPriceLabel || "").trim(), value: setPrice },
+    { key: "individual", label: String(priceLabel || "").trim(), value: price },
   ].filter(row => String(row.value || "").trim() !== "");
   const showPriceLabels = rows.length > 1;
 
@@ -1282,7 +1282,7 @@ function PriceBlock({ price, setPrice, priceLabel, setPriceLabel, discountPercen
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: flexAlign, gap: px(priceSize) * 0.16 }}>
         {discountPercent > 0 && (
-          <span style={{ fontFamily: priceFamily, fontSize: px(priceLabelSize), fontWeight: 800, color: "#D64545", lineHeight: 1, whiteSpace: "nowrap" }}>
+          <span style={{ fontFamily: priceFamily, fontSize: px(Math.max(Number(priceLabelSize) || 0, Number(priceSize) * 0.62)), fontWeight: 900, color: "#D64545", lineHeight: 1, whiteSpace: "nowrap" }}>
             {discountPercent}%할인
           </span>
         )}
@@ -1292,8 +1292,7 @@ function PriceBlock({ price, setPrice, priceLabel, setPriceLabel, discountPercen
           const rowPrice = rowHasDiscount ? Math.round(rowOriginal * (100 - discountPercent) / 100) : row.value;
           return (
             <div key={row.key} style={{ display: "flex", alignItems: "baseline", justifyContent: priceAlign === "left" ? "flex-start" : priceAlign === "right" ? "flex-end" : "center", gap: px(priceSize) * 0.2, width: "100%", whiteSpace: "nowrap" }}>
-              {showPriceLabels && <span style={{ fontFamily: priceFamily, fontSize: px(Math.max(Number(priceLabelSize) || 0, 6)), fontWeight: 700, color: priceLabelColor || "#8a7a6a", lineHeight: 1, flexShrink: 0 }}>{row.label}</span>}
-              {rowHasDiscount && <span style={{ fontFamily: priceFamily, fontSize: px(priceLabelSize), fontWeight: 600, color: "#a89a8d", textDecoration: "line-through", textDecorationColor: "#D64545", lineHeight: 1 }}>{formatPriceText(rowOriginal)}</span>}
+              {showPriceLabels && row.label && <span style={{ fontFamily: priceFamily, fontSize: px(Math.max(Number(priceLabelSize) || 0, 6)), fontWeight: 700, color: priceLabelColor || "#8a7a6a", lineHeight: 1, flexShrink: 0 }}>{row.label}</span>}
               <strong style={{ fontFamily: priceFamily, fontSize: px(priceSize), fontWeight: 900, color: priceColor, lineHeight: priceLineHeight }}>{formatPriceText(rowPrice) || "—"}</strong>
             </div>
           );
@@ -1989,8 +1988,8 @@ function App() {
   const [origin, setOrigin] = useState("");
   const [price, setPrice] = useState("");
   const [bundlePrice, setBundlePrice] = useState("");
-  const [priceLabel, setPriceLabel] = useState("낱개");
-  const [bundlePriceLabel, setBundlePriceLabel] = useState("세트");
+  const [priceLabel, setPriceLabel] = useState("");
+  const [bundlePriceLabel, setBundlePriceLabel] = useState("");
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountPercent, setDiscountPercent] = useState("");
   const [message, setMessage] = useState("");
@@ -2129,8 +2128,8 @@ function App() {
       originLabelVariant: normalizeOriginLabelVariant(product.originLabelVariant),
       price: formatPriceText(product.price || ""),
       setPrice: formatPriceText(product.setPrice || ""),
-      priceLabel: "낱개",
-      setPriceLabel: "세트",
+      priceLabel: "",
+      setPriceLabel: "",
       allergens: Array.isArray(product.allergens) ? product.allergens : [],
       message: "",
       discountPercent: 0,
@@ -2549,11 +2548,11 @@ function App() {
   function loadProduct(p) {
     setName(p.name);
     setAllergens(p.allergens);
-    setOrigin(originItemsToText(p.origin)); setPrice(p.price || ""); setBundlePrice(p.setPrice || ""); setPriceLabel("낱개"); setBundlePriceLabel("세트"); setMessage(""); setDescription(""); setDiscountPercent(""); setDiscountOpen(false);
+    setOrigin(originItemsToText(p.origin)); setPrice(p.price || ""); setBundlePrice(p.setPrice || ""); setPriceLabel(""); setBundlePriceLabel(""); setMessage(""); setDescription(""); setDiscountPercent(""); setDiscountOpen(false);
     setDbOpen(false); setDbSearch(""); setOriginOpen(false);
   }
   function resetForm() {
-    setName(""); setDescription(""); setOrigin(""); setPrice(""); setBundlePrice(""); setPriceLabel("낱개"); setBundlePriceLabel("세트"); setAllergens([]); setMessage("");
+    setName(""); setDescription(""); setOrigin(""); setPrice(""); setBundlePrice(""); setPriceLabel(""); setBundlePriceLabel(""); setAllergens([]); setMessage("");
     setDiscountPercent(""); setDiscountOpen(false); setOriginOpen(false);
   }
   function addToQueue() {
@@ -2847,18 +2846,18 @@ function App() {
                   </div>
                   <div className="price-input-grid">
                     <div className="price-input-item">
-                      <span>낱개 금액 (기본)</span>
-                      <input className="price-label-edit" value={priceLabel} onChange={e => setPriceLabel(e.target.value)} maxLength={12} placeholder="낱개" aria-label="낱개 표시 문구" />
+                      <span>세트 금액 (상단 · 선택)</span>
+                      <input className="price-label-edit" value={bundlePriceLabel} onChange={e => setBundlePriceLabel(e.target.value)} maxLength={12} placeholder="예) 세트" aria-label="세트 표시 문구" />
                       <div className="price-wrap">
-                        <input value={price} onChange={e => setPrice(e.target.value)} onBlur={() => setPrice(formatPriceText(price))} placeholder="예) 3,800" aria-label="낱개 금액" />
+                        <input value={bundlePrice} onChange={e => setBundlePrice(e.target.value)} onBlur={() => setBundlePrice(formatPriceText(bundlePrice))} placeholder="예) 10,000" aria-label="세트 금액" />
                         <span className="price-suffix">원</span>
                       </div>
                     </div>
                     <div className="price-input-item">
-                      <span>세트 금액 (하단 · 선택)</span>
-                      <input className="price-label-edit" value={bundlePriceLabel} onChange={e => setBundlePriceLabel(e.target.value)} maxLength={12} placeholder="세트" aria-label="세트 표시 문구" />
+                      <span>낱개 금액 (기본)</span>
+                      <input className="price-label-edit" value={priceLabel} onChange={e => setPriceLabel(e.target.value)} maxLength={12} placeholder="예) 낱개" aria-label="낱개 표시 문구" />
                       <div className="price-wrap">
-                        <input value={bundlePrice} onChange={e => setBundlePrice(e.target.value)} onBlur={() => setBundlePrice(formatPriceText(bundlePrice))} placeholder="예) 10,000" aria-label="세트 금액" />
+                        <input value={price} onChange={e => setPrice(e.target.value)} onBlur={() => setPrice(formatPriceText(price))} placeholder="예) 3,800" aria-label="낱개 금액" />
                         <span className="price-suffix">원</span>
                       </div>
                     </div>
@@ -2959,7 +2958,7 @@ function App() {
                             </div>
                             <div className="queue-info">
                               <p className="queue-name">{card.name}</p>
-                              <p className="queue-sub">{CARD_TYPE_LIST.find(c => c.id === card.type)?.label}{card.price && ` · ${card.priceLabel == null ? "낱개" : card.priceLabel} ₩${formatPriceText(card.price)}`}{card.setPrice && ` · ${card.setPriceLabel == null ? "세트" : card.setPriceLabel} ₩${formatPriceText(card.setPrice)}`}</p>
+                              <p className="queue-sub">{CARD_TYPE_LIST.find(c => c.id === card.type)?.label}{card.price && ` · ${card.priceLabel || "낱개"} ₩${formatPriceText(card.price)}`}{card.setPrice && ` · ${card.setPriceLabel || "세트"} ₩${formatPriceText(card.setPrice)}`}</p>
                               {card.allergens && card.allergens.length > 0 && <p className="queue-allergen">{getAllergenLabels(card.allergens)}</p>}
                             </div>
                             <button className="queue-del" onClick={() => setQueue(prev => prev.filter(c => c.id !== card.id))}>
@@ -2999,7 +2998,7 @@ function App() {
                             </div>
                             <div className="queue-info">
                               <p className="queue-name">{card.name}</p>
-                              <p className="queue-sub">{CARD_TYPE_LIST.find(c => c.id === card.type)?.label}{card.price && ` · ${card.priceLabel == null ? "낱개" : card.priceLabel} ₩${formatPriceText(card.price)}`}{card.setPrice && ` · ${card.setPriceLabel == null ? "세트" : card.setPriceLabel} ₩${formatPriceText(card.setPrice)}`}</p>
+                              <p className="queue-sub">{CARD_TYPE_LIST.find(c => c.id === card.type)?.label}{card.price && ` · ${card.priceLabel || "낱개"} ₩${formatPriceText(card.price)}`}{card.setPrice && ` · ${card.setPriceLabel || "세트"} ₩${formatPriceText(card.setPrice)}`}</p>
                               {card.allergens && card.allergens.length > 0 && <p className="queue-allergen">{getAllergenLabels(card.allergens)}</p>}
                             </div>
                             <div className="saved-item-actions">
