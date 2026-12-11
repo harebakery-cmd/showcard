@@ -553,6 +553,7 @@ function mergeLoadedProducts(list) {
       origin: current.origin && current.origin.length ? current.origin : (p.origin || []),
       price: current.price || p.price || "",
       setPrice: current.setPrice || p.setPrice || "",
+      storePrices: { ...(p.storePrices || {}), ...(current.storePrices || {}) },
     });
   });
   return Array.from(byName.values());
@@ -1996,6 +1997,7 @@ function App() {
   const [allergens, setAllergens] = useState([]);
   const [queue, setQueue] = useState([]);
   const [bulkStore, setBulkStore] = useState("");
+  const [selectedDbProduct, setSelectedDbProduct] = useState(null);
   const [bulkCategory, setBulkCategory] = useState("");
   const [bulkProductSelection, setBulkProductSelection] = useState(null);
   const [bulkProductsOpen, setBulkProductsOpen] = useState(false);
@@ -2501,6 +2503,7 @@ function App() {
             origin: p["원산지"] || [],
             price: p["판매금액"] != null ? String(p["판매금액"]) : "",
             setPrice: p["세트금액"] != null ? String(p["세트금액"]) : "",
+            storePrices: p["점포별금액"] && typeof p["점포별금액"] === "object" ? p["점포별금액"] : {},
           })))
           .sort((a, b) => a.name.localeCompare(b.name, "ko"));
         setProducts(mergeLoadedProducts([...list, ...portalItemsToProducts(portalManagedItemsRef.current)]));
@@ -2545,13 +2548,16 @@ function App() {
   function toggleAllergen(a) {
     setAllergens(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a]);
   }
+  const priceForStore = (p, store) => store && Number(p.storePrices?.[store]) > 0 ? String(p.storePrices[store]) : (p.price || "");
   function loadProduct(p) {
+    setSelectedDbProduct(p);
     setName(p.name);
     setAllergens(p.allergens);
-    setOrigin(originItemsToText(p.origin)); setPrice(p.price || ""); setBundlePrice(p.setPrice || ""); setPriceLabel(""); setBundlePriceLabel(""); setMessage(""); setDescription(""); setDiscountPercent(""); setDiscountOpen(false);
+    setOrigin(originItemsToText(p.origin)); setPrice(priceForStore(p, bulkStore)); setBundlePrice(p.setPrice || ""); setPriceLabel(""); setBundlePriceLabel(""); setMessage(""); setDescription(""); setDiscountPercent(""); setDiscountOpen(false);
     setDbOpen(false); setDbSearch(""); setOriginOpen(false);
   }
   function resetForm() {
+    setSelectedDbProduct(null);
     setName(""); setDescription(""); setOrigin(""); setPrice(""); setBundlePrice(""); setPriceLabel(""); setBundlePriceLabel(""); setAllergens([]); setMessage("");
     setDiscountPercent(""); setDiscountOpen(false); setOriginOpen(false);
   }
@@ -2589,7 +2595,7 @@ function App() {
     try {
       const cards = list.map(p => normalizeSavedCard({
         id: uid(), type: cardType, name: p.name, origin: originItemsToText(p.origin),
-        price: p.price, setPrice: p.setPrice, allergens: p.allergens,
+        price: priceForStore(p, bulkStore), setPrice: p.setPrice, allergens: p.allergens,
       }));
       ReactDOM.flushSync(() => setBulkPrintCards(cards));
       await document.fonts.ready;
@@ -2677,7 +2683,7 @@ function App() {
                   <span className="label-eyebrow">점포 · 카테고리별 출력</span>
                   <div style={{display:"grid", gap:8, marginBottom:18}}>
                     <label htmlFor="bulk-store" style={{fontSize:12}}>점포</label>
-                    <select id="bulk-store" aria-label="쇼카드 출력 점포" value={bulkStore} onChange={e => { setBulkStore(e.target.value); setBulkProductSelection(null); }} disabled={bulkPrinting || !!storesError} style={{width:"100%",padding:10,border:"1px solid #DED4C6",borderRadius:4,background:"#fff",font:"inherit"}}>
+                    <select id="bulk-store" aria-label="쇼카드 출력 점포" value={bulkStore} onChange={e => { setBulkStore(e.target.value); setBulkProductSelection(null); if (selectedDbProduct) setPrice(priceForStore(selectedDbProduct, e.target.value)); }} disabled={bulkPrinting || !!storesError} style={{width:"100%",padding:10,border:"1px solid #DED4C6",borderRadius:4,background:"#fff",font:"inherit"}}>
                       <option value="">전체 점포</option>
                       {stores.map(store => <option key={store} value={store}>{displayStoreName(store)}</option>)}
                     </select>
@@ -2710,11 +2716,11 @@ function App() {
                         )}
                       </div>
                     )}
-                    <p role="status" style={{fontSize:12,lineHeight:1.6,margin:0}}>{bulkScope} · 출력 대상 {selectedBulkProducts.length}종</p>
+                    <p role="status" style={{fontSize:12,lineHeight:1.6,margin:0}}>{bulkScope} · 출력 대상 {selectedBulkProducts.length}종{!bulkStore ? " · 기본 금액 적용" : ""}</p>
                     <button className="btn-add" disabled={!selectedBulkProducts.length || productsLoading || !!productsError || (!!bulkStore && !!storesError) || bulkPrinting} onClick={() => printProducts(selectedBulkProducts)}>
                       {bulkPrinting ? "인쇄 준비 중…" : `${!bulkStore && !bulkCategory ? "전제품" : "선택 제품"} 출력하기 (${selectedBulkProducts.length}종)`}
                     </button>
-                    <p style={{fontSize:11,lineHeight:1.6,color:"#7D6B5A",margin:0}}>선택한 카드 종류로 제품마다 1장씩 출력합니다. 알레르기 관리 시스템에서 숨김 처리한 제품은 제외하며, 점포별 출력은 판매점포 등록 기준입니다.</p>
+                    <p style={{fontSize:11,lineHeight:1.6,color:"#7D6B5A",margin:0}}>선택한 카드 종류로 제품마다 1장씩 출력합니다. 점포를 선택하면 해당 점포의 별도 금액을 적용하고, 별도 금액이 없으면 기본 금액을 사용합니다. 전체 점포는 기본 금액으로 출력됩니다.</p>
                     {!productsLoading && !productsError && !bulkProducts.length && <p role="status">선택한 점포와 카테고리에 해당하는 제품이 없습니다.</p>}
                     {storesError && <p role="alert">{storesError}</p>}
                     {productsError && <p role="alert">{productsError} <button className="db-retry" onClick={loadProducts}>다시 시도</button></p>}
@@ -2749,7 +2755,7 @@ function App() {
                                   {p.name}
                                   {p.category && <span className="db-item-cat">{p.category}</span>}
                                 </span>
-                                <span className="db-item-meta">{p.allergens.length > 0 ? p.allergens.join(",") : "알레르기 없음"}</span>
+                                <span className="db-item-meta">{p.allergens.length > 0 ? p.allergens.join(",") : "알레르기 없음"} · 기본 {Number(p.price) > 0 ? Number(p.price).toLocaleString("ko-KR") + "원" : "미입력"}{Object.entries(p.storePrices || {}).filter(([, amount]) => Number(amount) > 0).map(([store, amount]) => ` · ${displayStoreName(store)} ${Number(amount).toLocaleString("ko-KR")}원`).join("")}</span>
                               </button>
                             ))}
                           </div>
@@ -2857,11 +2863,12 @@ function App() {
                       <span>낱개 금액 (기본)</span>
                       <input className="price-label-edit" value={priceLabel} onChange={e => setPriceLabel(e.target.value)} maxLength={12} placeholder="예) 낱개" aria-label="낱개 표시 문구" />
                       <div className="price-wrap">
-                        <input value={price} onChange={e => setPrice(e.target.value)} onBlur={() => setPrice(formatPriceText(price))} placeholder="예) 3,800" aria-label="낱개 금액" />
+                        <input value={price} onChange={e => { setPrice(e.target.value); setSelectedDbProduct(null); }} onBlur={() => setPrice(formatPriceText(price))} placeholder="예) 3,800" aria-label="낱개 금액" />
                         <span className="price-suffix">원</span>
                       </div>
                     </div>
                   </div>
+                  {selectedDbProduct && <p className="field-hint">{bulkStore ? displayStoreName(bulkStore) : "전체 점포"} 금액 적용: {Number(parsePriceNumber(price)) > 0 ? Number(parsePriceNumber(price)).toLocaleString("ko-KR") + "원" : "미입력"}{bulkStore && Number(selectedDbProduct.storePrices?.[bulkStore]) > 0 ? " (점포별 금액)" : " (기본 금액)"}</p>}
                   {discountOpen && (
                     <div className="discount-wrap">
                       <input type="number" min={1} max={99} value={discountPercent}
