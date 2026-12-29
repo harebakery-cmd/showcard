@@ -124,6 +124,11 @@
   .bulk-product-option:hover{background:var(--secondary);}
   .bulk-product-option input{accent-color:var(--primary);width:15px;height:15px;flex-shrink:0;}
   .bulk-product-empty{padding:12px;color:var(--muted-foreground);font-size:12px;}
+  .bulk-action-buttons{display:grid;gap:8px;}
+  .bulk-action-buttons .btn-add{width:100%;}
+  .bulk-queue-btn{padding:10px 12px;border:1px solid var(--brand-orange);border-radius:4px;background:#fff;color:#8F6040;font-size:12px;font-weight:800;}
+  .bulk-queue-btn:hover:not(:disabled){background:var(--secondary);}
+  .bulk-queue-btn:disabled{border-color:var(--border);color:#C4B49A;cursor:not-allowed;}
 
   /* form fields */
   .field label{font-size:10px;font-weight:800;color:var(--muted-foreground);text-transform:uppercase;letter-spacing:.14em;}
@@ -2589,14 +2594,22 @@ function App() {
       : bulkProductSelection;
     setBulkProductSelection(selected.includes(key) ? selected.filter(name => name !== key) : [...selected, key]);
   }
+  function cardsFromProducts(list) {
+    return list.map(p => normalizeSavedCard({
+      id: uid(), type: cardType, name: p.name, origin: originItemsToText(p.origin),
+      price: priceForStore(p, bulkStore), setPrice: p.setPrice, allergens: p.allergens,
+    }));
+  }
+  function addProductsToQueue(list) {
+    if (!list.length || productsLoading || productsError || bulkPrinting || (bulkStore && storesError)) return;
+    setQueue(prev => [...prev, ...cardsFromProducts(list)]);
+    setRightTab("queue");
+  }
   async function printProducts(list) {
     if (!list.length || productsLoading || productsError || bulkPrinting) return;
     setBulkPrinting(true);
     try {
-      const cards = list.map(p => normalizeSavedCard({
-        id: uid(), type: cardType, name: p.name, origin: originItemsToText(p.origin),
-        price: priceForStore(p, bulkStore), setPrice: p.setPrice, allergens: p.allergens,
-      }));
+      const cards = cardsFromProducts(list);
       ReactDOM.flushSync(() => setBulkPrintCards(cards));
       await document.fonts.ready;
       await Promise.all(Array.from(document.querySelectorAll("#print-root img")).map(img => img.decode().catch(() => {})));
@@ -2717,10 +2730,15 @@ function App() {
                       </div>
                     )}
                     <p role="status" style={{fontSize:12,lineHeight:1.6,margin:0}}>{bulkScope} · 출력 대상 {selectedBulkProducts.length}종{!bulkStore ? " · 기본 금액 적용" : ""}</p>
-                    <button className="btn-add" disabled={!selectedBulkProducts.length || productsLoading || !!productsError || (!!bulkStore && !!storesError) || bulkPrinting} onClick={() => printProducts(selectedBulkProducts)}>
-                      {bulkPrinting ? "인쇄 준비 중…" : `${!bulkStore && !bulkCategory ? "전제품" : "선택 제품"} 출력하기 (${selectedBulkProducts.length}종)`}
-                    </button>
-                    <p style={{fontSize:11,lineHeight:1.6,color:"#7D6B5A",margin:0}}>선택한 카드 종류로 제품마다 1장씩 출력합니다. 점포를 선택하면 해당 점포의 별도 금액을 적용하고, 별도 금액이 없으면 기본 금액을 사용합니다. 전체 점포는 기본 금액으로 출력됩니다.</p>
+                    <div className="bulk-action-buttons">
+                      <button type="button" className="btn-add" disabled={!selectedBulkProducts.length || productsLoading || !!productsError || (!!bulkStore && !!storesError) || bulkPrinting} onClick={() => printProducts(selectedBulkProducts)}>
+                        {bulkPrinting ? "인쇄 준비 중…" : `선택 제품 출력하기 (${selectedBulkProducts.length}종)`}
+                      </button>
+                      <button type="button" className="bulk-queue-btn" disabled={!selectedBulkProducts.length || productsLoading || !!productsError || (!!bulkStore && !!storesError) || bulkPrinting} onClick={() => addProductsToQueue(selectedBulkProducts)}>
+                        인쇄 목록에 추가하기 ({selectedBulkProducts.length}종)
+                      </button>
+                    </div>
+                    <p style={{fontSize:11,lineHeight:1.6,color:"#7D6B5A",margin:0}}>선택한 카드 종류로 제품마다 1장씩 출력하거나 인쇄 목록에 추가합니다. 점포를 선택하면 해당 점포의 별도 금액을 적용하고, 별도 금액이 없으면 기본 금액을 사용합니다. 전체 점포는 기본 금액으로 출력됩니다.</p>
                     {!productsLoading && !productsError && !bulkProducts.length && <p role="status">선택한 점포와 카테고리에 해당하는 제품이 없습니다.</p>}
                     {storesError && <p role="alert">{storesError}</p>}
                     {productsError && <p role="alert">{productsError} <button className="db-retry" onClick={loadProducts}>다시 시도</button></p>}
